@@ -35,7 +35,13 @@ export async function POST(request: Request) {
       .eq("slug", organizationSlug)
       .maybeSingle();
 
-    if (orgErr || !org) {
+    if (orgErr) {
+      return NextResponse.json(
+        { error: orgErr.message || "Supabase query error", code: orgErr.code, details: orgErr.details, hint: orgErr.hint },
+        { status: 500 },
+      );
+    }
+    if (!org) {
       return NextResponse.json({ error: `Organization not found: ${organizationSlug}` }, { status: 404 });
     }
 
