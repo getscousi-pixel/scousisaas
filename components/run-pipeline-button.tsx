@@ -12,16 +12,25 @@ export function RunPipelineButton() {
     setBusy(true);
     setStatus("");
     try {
-      const res = await fetch("/api/pipeline", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ limit: 15 }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Pipeline run failed");
+      let processed = 0;
+      let drafted = 0;
+      let ignored = 0;
+      for (let i = 0; i < 6; i++) {
+        const res = await fetch("/api/pipeline", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ limit: 4 }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Pipeline run failed");
+        processed += Number(data.processed || 0);
+        drafted += Number(data.drafted || 0);
+        ignored += Number(data.ignored || 0);
+        if (!data.processed) break;
+      }
       setStatus(
-        data.processed > 0
-          ? `Processed ${data.processed} • Drafted ${data.drafted} • Ignored ${data.ignored}`
+        processed > 0
+          ? `Processed ${processed} • Drafted ${drafted} • Ignored ${ignored}`
           : "Queue up to date (0 new items waiting)",
       );
       router.refresh();
