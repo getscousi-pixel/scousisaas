@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
-import { fetchApifyDatasetItems, runApifyTask } from "@/lib/apify/client";
-import { isCronAuthorized } from "@/lib/auth";
+import {
+  APIFY_PLATFORM_ACTORS,
+  fetchApifyDatasetItems,
+  runApifyTask,
+  runPlatformApifyScrape,
+  type ApifyPlatform,
+} from "@/lib/apify/client";
+import { getSessionContext, isCronAuthorized } from "@/lib/auth";
 import {
   collectMasterKeywords,
   collectMasterKeywordsByPlatform,
@@ -11,7 +17,38 @@ import {
 import { isLiveMode } from "@/lib/runtime";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-type PlatformSourceKey = "reddit" | "x" | "linkedin" | "facebook" | "instagram" | "youtube";
+type PlatformSourceKey = ApifyPlatform;
+
+function safeIsoTimestamp(raw: unknown): string | null {
+  if (raw === null || raw === undefined || raw === "") return null;
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    const ms = raw < 1e12 ? raw * 1000 : raw;
+    const d = new Date(ms);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    if (/^\d+(\.\d+)?$/.test(trimmed)) {
+      const num = Number(trimmed);
+      const ms = num < 1e12 ? num * 1000 : num;
+      const d = new Date(ms);
+      return Number.isNaN(d.getTime()) ? null : d.toISOString();
+    }
+    const d = new Date(trimmed);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  }
+  return null;
+}
+
+function normalizeRedditPermalink(permalink: unknown, fallbackUrl: string): string | null {
+  if (typeof permalink === "string" && permalink.trim()) {
+    const p = permalink.trim();
+    if (p.startsWith("http://") || p.startsWith("https://")) return p;
+    return `https://www.reddit.com${p.startsWith("/") ? p : `/${p}`}`;
+  }
+  return fallbackUrl || null;
+}
 
 type NormalizedApifyCandidate = {
   kind: "post" | "comment";
@@ -81,7 +118,7 @@ function normalizeApifyItem(
   );
 
   if (isReddit) {
-    const postUrl = urlStr || (item.permalink ? `https://www.reddit.com${item.permalink}` : null);
+    const postUrl = normalizeRedditPermalink(item.permalink, urlStr);
     const externalId = item.id ? `rd_${item.id}` : `rd_${Date.now()}`;
     const community = item.parsedCommunityName
       ? `r/${String(item.parsedCommunityName).replace(/^r\//, "")}`
@@ -91,7 +128,7 @@ function normalizeApifyItem(
     const content = item.body || item.text || item.selftext || "";
     const title = item.title || (content ? content.slice(0, 100) : "Reddit post");
     const author = item.username || item.author || "reddit_user";
-    const isComment = item.dataType === "comment" || Boolean(item.parentId);
+    const isComment = item.dataType === "comment" || item.result_kind === "comment" || Boolean(item.parentId);
     const threadMatch = postUrl?.match(/\/comments\/([^/]+)/);
     const threadKey = threadMatch ? `reddit:${threadMatch[1]}` : `reddit:${externalId}`;
 
@@ -106,16 +143,16 @@ function normalizeApifyItem(
         title,
         content: content || title,
         originalUrl: postUrl,
-        publishedAt: item.createdAt || item.created_utc || null,
-        matchedFilter: item.searchTerm || "reddit_apify",
+        publishedAt: safeIsoTimestamp(item.createdAt ?? item.created_utc ?? item.created),
+        matchedFilter: item.searchTerm || item.search_query || "reddit_apify",
         sourceAnalysis: {
-          upVotes: item.upVotes || item.score || 0,
-          numberOfComments: item.numberOfComments || 0,
+          upVotes: item.upVotes || item.score || item.ups || 0,
+          numberOfComments: item.numberOfComments || item.num_comments || 0,
         },
         rawPayload: item,
         threadKey,
         isThreadRoot: !isComment,
-        matchHaystack: [title, content, community, item.searchTerm],
+        matchHaystack: [title, content, community, item.searchTerm, item.search_query],
       },
     ];
   }
@@ -126,15 +163,16 @@ function normalizeApifyItem(
       urlStr.includes("youtu.be") ||
       item.videoId ||
       item.channelName ||
+      item.channelTitle ||
       item.commentText,
   );
 
   if (isYouTube) {
     const postUrl = urlStr || (item.videoId ? `https://www.youtube.com/watch?v=${item.videoId}` : null);
-    const externalId = item.cid ? `yt_${item.cid}` : item.id ? `yt_${item.id}` : `yt_${Date.now()}`;
+    const externalId = item.cid ? `yt_${item.cid}` : item.id ? `yt_${item.id}` : item.videoId ? `yt_${item.videoId}` : `yt_${Date.now()}`;
     const content = item.commentText || item.comment || item.text || item.description || "";
     const title = item.title || (content ? content.slice(0, 100) : "YouTube video");
-    const author = item.author || item.channelName || "YouTube user";
+    const author = item.author || item.channelTitle || item.channelName || "YouTube user";
 
     return [
       {
@@ -142,21 +180,22 @@ function normalizeApifyItem(
         sourceId: sources.youtube,
         externalId,
         platform: "youtube",
-        community: item.channelName || "YouTube",
+        community: item.channelTitle || item.channelName || item.channelHandle || "YouTube",
         author,
         title,
         content: content || title,
         originalUrl: postUrl,
-        publishedAt: item.date || item.publishedTimeText || null,
-        matchedFilter: item.searchQuery || "youtube_apify",
+        publishedAt: safeIsoTimestamp(item.publishedAt || item.publishDate || item.date),
+        matchedFilter: item.searchQuery || item.searchTerm || "youtube_apify",
         sourceAnalysis: {
           likes: item.likes || 0,
+          viewCount: item.viewCount || 0,
           videoId: item.videoId || null,
         },
         rawPayload: item,
         threadKey: item.videoId ? `youtube:${item.videoId}` : null,
         isThreadRoot: !(item.commentText || item.comment),
-        matchHaystack: [title, content, item.channelName, item.searchQuery],
+        matchHaystack: [title, content, item.channelTitle, item.channelName, item.searchQuery, item.searchTerm],
       },
     ];
   }
@@ -187,7 +226,7 @@ function normalizeApifyItem(
         title: content ? content.slice(0, 100) : "LinkedIn discussion",
         content,
         originalUrl: postUrl,
-        publishedAt: item.postedAt?.date || item.timestamp || null,
+        publishedAt: safeIsoTimestamp(item.postedAt?.date || item.postedAt?.timestamp || item.timestamp),
         matchedFilter: querySearch || "linkedin_search",
         sourceAnalysis: {
           authorInfo: item.author?.info || null,
@@ -233,7 +272,7 @@ function normalizeApifyItem(
         title: content ? content.slice(0, 100) : "X post",
         content,
         originalUrl: postUrl,
-        publishedAt: item.createdAt ? new Date(item.createdAt).toISOString() : null,
+        publishedAt: safeIsoTimestamp(item.createdAt),
         matchedFilter: searchTerm || "x_search",
         sourceAnalysis: {
           authorName: item.author?.name || null,
@@ -283,13 +322,7 @@ function normalizeApifyItem(
         title: content ? content.slice(0, 100) : "Facebook post",
         content,
         originalUrl: postUrl,
-        publishedAt: item.timestamp
-          ? new Date(item.timestamp).toISOString()
-          : item.time
-            ? new Date(item.time).toISOString()
-            : item.date
-              ? new Date(item.date).toISOString()
-              : null,
+        publishedAt: safeIsoTimestamp(item.timestamp ?? item.time ?? item.date),
         matchedFilter: item.searchTerm || "facebook_search",
         sourceAnalysis: {
           authorName: author,
@@ -325,7 +358,7 @@ function normalizeApifyItem(
       title: item.caption ? item.caption.slice(0, 100) : "Instagram post",
       content: item.caption || "",
       originalUrl: postUrl,
-      publishedAt: item.timestamp || null,
+      publishedAt: safeIsoTimestamp(item.timestamp),
       matchedFilter: item.inputUrl || (item.hashtags?.length ? `#${item.hashtags.join(", #")}` : "instagram_hashtag"),
       sourceAnalysis: {
         hashtags: item.hashtags || [],
@@ -353,7 +386,7 @@ function normalizeApifyItem(
         title: `Comment by @${comment.ownerUsername || "user"} on @${item.ownerUsername || "post"}`,
         content: comment.text,
         originalUrl: postUrl,
-        publishedAt: comment.timestamp || null,
+        publishedAt: safeIsoTimestamp(comment.timestamp),
         matchedFilter: "instagram_comment",
         sourceAnalysis: {
           parentPostShortCode: shortCode,
@@ -371,8 +404,9 @@ function normalizeApifyItem(
 }
 
 export async function GET(request: Request) {
-  if (!isCronAuthorized(request)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const session = await getSessionContext(request);
+  if (!isCronAuthorized(request) && session?.role !== "admin") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: session ? 403 : 401 });
   }
   if (!isLiveMode()) {
     return NextResponse.json({ error: "APP_MODE must be live and Supabase configured" }, { status: 400 });
@@ -386,6 +420,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     ok: true,
     provider: "apify_master",
+    actors: APIFY_PLATFORM_ACTORS,
     activeAccounts: profiles.map((p) => ({
       id: p.id,
       slug: p.slug,
@@ -399,8 +434,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!isCronAuthorized(request)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const session = await getSessionContext(request);
+  if (!isCronAuthorized(request) && session?.role !== "admin") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: session ? 403 : 401 });
   }
 
   if (!isLiveMode()) {
@@ -447,6 +483,7 @@ export async function POST(request: Request) {
     const sources = await ensureApifySources(supabase);
     let items: any[] = [];
     let datasetId: string | null = null;
+    let syncRunIds: string[] = [];
 
     const webhookDatasetId =
       body?.resource?.defaultDatasetId ||
@@ -454,11 +491,34 @@ export async function POST(request: Request) {
       body?.defaultDatasetId ||
       body?.datasetId;
 
-    if (webhookDatasetId) {
+    if (body?.action === "sync") {
+      const rawPlatform = typeof body?.platform === "string" ? body.platform.toLowerCase() : "";
+      if (!(rawPlatform in APIFY_PLATFORM_ACTORS)) {
+        return NextResponse.json(
+          { error: `Invalid or missing platform for sync. Expected one of: ${Object.keys(APIFY_PLATFORM_ACTORS).join(", ")}` },
+          { status: 400 },
+        );
+      }
+      const platform = rawPlatform as PlatformSourceKey;
+      const scopedKeywords = masterKeywordsByPlatform[platform]?.length
+        ? masterKeywordsByPlatform[platform]
+        : masterKeywords;
+      const limit = Math.min(25, Math.max(1, Number(body?.limit ?? 10)));
+      const queryIndex = Math.max(0, Number(body?.queryIndex ?? 0));
+      const syncResult = await runPlatformApifyScrape(platform, scopedKeywords, limit, queryIndex);
+      syncRunIds = syncResult.runIds;
+      datasetId = syncResult.datasetIds[0] ?? null;
+      items = syncResult.items;
+    } else if (webhookDatasetId) {
       datasetId = webhookDatasetId;
       items = await fetchApifyDatasetItems(webhookDatasetId, 200);
     } else if (Array.isArray(body?.items)) {
       items = body.items;
+    }
+
+    const defaultSearchTerm = typeof body?.defaultSearchTerm === "string" ? body.defaultSearchTerm.trim() : "";
+    if (defaultSearchTerm) {
+      items = items.map((item) => ({ ...item, searchTerm: item?.searchTerm || defaultSearchTerm }));
     }
 
     if (!items.length) {
@@ -538,6 +598,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       ok: true,
       datasetId,
+      runIds: syncRunIds,
       postsIngested: insertedPosts,
       commentsIngested: insertedComments,
       skippedUnmatched,
