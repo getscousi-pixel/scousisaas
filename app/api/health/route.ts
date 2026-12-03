@@ -34,9 +34,15 @@ export async function GET() {
         opportunitiesCount: oppsRes.count ?? 0,
       };
     } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : typeof err === "object" && err !== null && "message" in err && typeof (err as { message: unknown }).message === "string"
+            ? (err as { message: string }).message
+            : "Database check failed";
       db = {
         connected: false,
-        error: err instanceof Error ? err.message : "Database check failed",
+        error: msg,
       };
     }
   }
