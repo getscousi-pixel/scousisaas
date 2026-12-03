@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { SidebarNav } from "@/components/sidebar-nav";
+import { SignOutButton } from "@/components/sign-out-button";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { getSessionContext } from "@/lib/auth";
 import { getActiveOrganization, listOrganizations } from "@/lib/repository";
@@ -40,22 +41,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
               <span className="small" style={{ color: "#9cb0a2", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {session.email}
               </span>
-              <form action="/api/auth/logout" method="POST">
-                <button
-                  type="submit"
-                  style={{
-                    background: "transparent",
-                    border: "1px solid rgba(255,255,255,0.2)",
-                    color: "#ffffff",
-                    borderRadius: "6px",
-                    padding: "3px 9px",
-                    fontSize: "11.5px",
-                    fontWeight: 600,
-                  }}
-                >
-                  Sign out
-                </button>
-              </form>
+              <SignOutButton />
             </div>
           ) : null}
         </div>

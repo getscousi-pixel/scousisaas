@@ -1,10 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 
 export function LoginForm({ showLocalHelpers }: { showLocalHelpers: boolean }) {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -21,8 +19,7 @@ export function LoginForm({ showLocalHelpers }: { showLocalHelpers: boolean }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Sign-in failed");
-      router.push(data.redirectTo || "/dashboard");
-      router.refresh();
+      window.location.assign(data.redirectTo || "/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not sign in");
     } finally {
