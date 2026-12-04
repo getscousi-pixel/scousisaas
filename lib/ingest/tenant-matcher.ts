@@ -20,7 +20,7 @@ function normalizeTerm(term: string): string {
 
 export async function loadActiveTenantProfiles(
   supabase: SupabaseClient,
-  options: { includeTrial?: boolean; onlySlug?: string } = {},
+  options: { includeTrial?: boolean; excludeTrial?: boolean; onlySlug?: string } = {},
 ): Promise<ActiveTenantProfile[]> {
   let query = supabase
     .from("organizations")
@@ -29,8 +29,10 @@ export async function loadActiveTenantProfiles(
 
   if (options.onlySlug) {
     query = query.eq("slug", options.onlySlug);
-  } else if (!options.includeTrial) {
+  } else if (options.excludeTrial) {
     query = query.eq("status", "active");
+  } else {
+    query = query.in("status", ["active", "trial"]);
   }
 
   const { data: orgs, error: orgError } = await query;

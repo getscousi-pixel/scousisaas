@@ -92,7 +92,7 @@ export type AutomationStatus = {
 };
 
 export type OrganizationPlan = "starter" | "growth" | "pro";
-export type OrganizationStatus = "trial" | "active";
+export type OrganizationStatus = "trial" | "active" | "inactive";
 
 export type PlatformKeywordsMap = {
   reddit?: string[];

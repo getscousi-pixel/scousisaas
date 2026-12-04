@@ -37,7 +37,12 @@ export async function POST(request: Request) {
 
     const nextPlan = validPlans.has(body.plan) ? body.plan : org.plan;
     const rawStatus = String(body.status || "").toLowerCase();
-    const nextStatus = rawStatus === "cancelled" || rawStatus === "expired" || rawStatus === "trial" ? "trial" : "active";
+    const nextStatus =
+      rawStatus === "cancelled" || rawStatus === "expired" || rawStatus === "on-hold" || rawStatus === "inactive"
+        ? "inactive"
+        : rawStatus === "trial"
+          ? "trial"
+          : "active";
     const autoPostingEnabled =
       typeof body.autoPostingEnabled === "boolean"
         ? body.autoPostingEnabled
