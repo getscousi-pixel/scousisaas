@@ -39,6 +39,51 @@ function avatarFromRow(row: any): string | null {
   return values.find((value) => typeof value === "string" && /^https?:\/\//i.test(value)) ?? null;
 }
 
+function pickFiniteNumber(...candidates: unknown[]): number | null {
+  for (const val of candidates) {
+    if (typeof val === "number" && Number.isFinite(val)) return Math.max(0, Math.round(val));
+    if (typeof val === "string" && /^\d+(\.\d+)?$/.test(val.trim())) {
+      return Math.max(0, Math.round(Number(val.trim())));
+    }
+  }
+  return null;
+}
+
+function extractEngagement(row: any): { likes: number | null; comments: number | null } {
+  const sa = row?.source_analysis ?? {};
+  const raw = row?.raw_payload ?? {};
+  const item = raw?.item ?? raw;
+  const likes = pickFiniteNumber(
+    sa.likesCount,
+    sa.likeCount,
+    sa.likes,
+    sa.upVotes,
+    sa.engagement?.likes,
+    item?.likesCount,
+    item?.likeCount,
+    item?.likes,
+    item?.reactionsCount,
+    item?.upVotes,
+    item?.ups,
+    item?.score,
+    item?.engagement?.likes,
+  );
+  const comments = pickFiniteNumber(
+    sa.commentsCount,
+    sa.numberOfComments,
+    sa.replyCount,
+    sa.engagement?.comments,
+    item?.commentsCount,
+    item?.numberOfComments,
+    item?.num_comments,
+    item?.replyCount,
+    item?.commentCount,
+    item?.comments,
+    item?.engagement?.comments,
+  );
+  return { likes, comments };
+}
+
 function detectRowPlatform(row: any): string {
   const url = typeof row.original_url === "string" ? row.original_url.toLowerCase() : "";
   if (url.includes("x.com") || url.includes("twitter.com")) return "x";
@@ -89,6 +134,7 @@ function mapOpportunity(row: any, productRows: Product[]): OpportunityView {
     thread_key: row.thread_key ?? null,
     is_thread_root: row.is_thread_root ?? true,
     suppression_reason: row.suppression_reason ?? null,
+    engagement: extractEngagement(row),
     classification,
     product: routed[0] ?? null,
     products: routed,
@@ -503,6 +549,136 @@ export async function promoteOpportunity(id: string, organizationId?: string) {
   return { mode: "live" as const };
 }
 
+const FLAGGED_COMPETITORS_KEY = "flagged_competitor_authors";
+
+function normalizeAuthorKey(name: string | null | undefined): string {
+  return (name || "").trim().replace(/^[@u/]+/i, "").toLowerCase();
+}
+
+export async function getFlaggedCompetitorAuthors(organizationId?: string): Promise<string[]> {
+  if (!isLiveMode()) return [];
+  const orgId = await resolveOrganizationId(organizationId);
+  const supabase = createAdminClient();
+  const { data } = await supabase
+    .from("settings")
+    .select("value")
+    .eq("organization_id", orgId)
+    .eq("key", FLAGGED_COMPETITORS_KEY)
+    .maybeSingle();
+  return Array.isArray(data?.value) ? data.value.map(String).filter(Boolean) : [];
+}
+
+export async function flagOpportunityAsCompetitor(id: string, organizationId?: string) {
+  if (!isLiveMode()) return { mode: "demo" as const, author: null as string | null, flaggedOthers: 0 };
+  const orgId = await resolveOrganizationId(organizationId);
+  const supabase = createAdminClient();
+
+  const { data: current, error: readError } = await supabase
+    .from("opportunities")
+    .select("id,organization_id,author,status,suppression_reason")
+    .eq("id", id)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (readError) throw readError;
+  if (!current) throw new TenantNotFoundError("Opportunity not found in active workspace");
+
+  const now = new Date().toISOString();
+  const { error } = await supabase
+    .from("opportunities")
+    .update({ status: "competitor", suppression_reason: "competitor_post", updated_at: now })
+    .eq("id", id)
+    .eq("organization_id", orgId);
+  if (error) throw error;
+
+  let flaggedOthers = 0;
+  const authorName = typeof current.author === "string" ? current.author.trim() : "";
+  const authorKey = normalizeAuthorKey(authorName);
+  if (authorKey && authorKey !== "unknown user") {
+    const existingList = await getFlaggedCompetitorAuthors(orgId);
+    const hasAuthor = existingList.some((a) => normalizeAuthorKey(a) === authorKey);
+    if (!hasAuthor) {
+      await upsertTenantSetting(orgId, FLAGGED_COMPETITORS_KEY, [...existingList, authorName]);
+    }
+
+    const { data: sameAuthorRows } = await supabase
+      .from("opportunities")
+      .select("id,author,status")
+      .eq("organization_id", orgId)
+      .in("status", ["new", "classified", "qualified", "drafted", "awaiting_review", "ignored"]);
+
+    const otherIds = (sameAuthorRows ?? [])
+      .filter((r: any) => r.id !== id && normalizeAuthorKey(r.author) === authorKey)
+      .map((r: any) => r.id);
+
+    if (otherIds.length > 0) {
+      await supabase
+        .from("opportunities")
+        .update({ status: "competitor", suppression_reason: "competitor_post", updated_at: now })
+        .in("id", otherIds)
+        .eq("organization_id", orgId);
+      flaggedOthers = otherIds.length;
+    }
+  }
+
+  await supabase.from("actions").insert({
+    organization_id: orgId,
+    opportunity_id: id,
+    action_type: "flagged_competitor",
+    metadata: { source: "dashboard", author: authorName || null, flagged_others: flaggedOthers },
+  });
+
+  return { mode: "live" as const, author: authorName || null, flaggedOthers };
+}
+
+export async function unflagCompetitorOpportunity(id: string, organizationId?: string) {
+  if (!isLiveMode()) return { mode: "demo" as const };
+  const orgId = await resolveOrganizationId(organizationId);
+  const supabase = createAdminClient();
+
+  const { data: current, error: readError } = await supabase
+    .from("opportunities")
+    .select("id,organization_id,author")
+    .eq("id", id)
+    .eq("organization_id", orgId)
+    .maybeSingle();
+  if (readError) throw readError;
+  if (!current) throw new TenantNotFoundError("Opportunity not found in active workspace");
+
+  const { error } = await supabase
+    .from("opportunities")
+    .update({ status: "awaiting_review", suppression_reason: null, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("organization_id", orgId);
+  if (error) throw error;
+
+  const authorKey = normalizeAuthorKey(current.author);
+  if (authorKey) {
+    const existingList = await getFlaggedCompetitorAuthors(orgId);
+    const nextList = existingList.filter((a) => normalizeAuthorKey(a) !== authorKey);
+    if (nextList.length !== existingList.length) {
+      await upsertTenantSetting(orgId, FLAGGED_COMPETITORS_KEY, nextList);
+    }
+  }
+
+  await supabase.from("actions").insert({
+    organization_id: orgId,
+    opportunity_id: id,
+    action_type: "unflagged_competitor",
+    metadata: { source: "dashboard", author: current.author || null },
+  });
+
+  return { mode: "live" as const };
+}
+
+export async function removeFlaggedCompetitorAuthor(authorName: string, organizationId?: string) {
+  if (!isLiveMode()) return;
+  const orgId = await resolveOrganizationId(organizationId);
+  const targetKey = normalizeAuthorKey(authorName);
+  const existingList = await getFlaggedCompetitorAuthors(orgId);
+  const nextList = existingList.filter((a) => normalizeAuthorKey(a) !== targetKey);
+  await upsertTenantSetting(orgId, FLAGGED_COMPETITORS_KEY, nextList);
+}
+
 export async function updateOpportunity(
   id: string,
   payload: { status: OpportunityStatus; draft_body?: string },
@@ -736,7 +912,10 @@ export async function createOrganizationFromOnboarding(input: OnboardingPayload)
   return org as Organization;
 }
 
-export async function updateOrganizationStatus(id: string, status: "trial" | "active"): Promise<Organization> {
+export async function updateOrganizationStatus(
+  id: string,
+  status: "trial" | "active" | "inactive",
+): Promise<Organization> {
   if (!isLiveMode()) {
     return { ...fallbackOrganization, id, status };
   }

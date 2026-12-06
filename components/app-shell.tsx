@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { MobileSidebarShell } from "@/components/mobile-sidebar-shell";
 import { SidebarNav } from "@/components/sidebar-nav";
 import { SignOutButton } from "@/components/sign-out-button";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
@@ -16,13 +17,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <Link href="/dashboard" className="brand-row">
-            <img src="/assets/scousi-logo-v2-light.png" alt="Scousi" className="scousi-logo" />
-          </Link>
-        </div>
-
+      <MobileSidebarShell>
         <WorkspaceSwitcher organizations={organizations} activeSlug={activeOrg.slug} />
 
         <SidebarNav />
@@ -45,7 +40,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
             </div>
           ) : null}
         </div>
-      </aside>
+      </MobileSidebarShell>
       <main className="content"><div className="page">{children}</div></main>
     </div>
   );

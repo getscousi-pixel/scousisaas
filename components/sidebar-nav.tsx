@@ -7,7 +7,8 @@ const customerNav = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/opportunities", label: "Opportunities" },
   { href: "/posted", label: "Posted" },
-  { href: "/brand", label: "Products & Voice" },
+  { href: "/competitors", label: "Competitors" },
+  { href: "/brand", label: "Products and Voice" },
   { href: "/channels", label: "Connected Channels" },
 ];
 
@@ -29,7 +30,7 @@ export function SidebarNav() {
         );
       })}
       <a href="https://scousi.com/my-account/" target="_blank" rel="noreferrer">
-        <span>Subscription &amp; Billing ↗</span>
+        <span>Subscription and Billing ↗</span>
       </a>
     </nav>
   );

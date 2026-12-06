@@ -139,14 +139,14 @@ export function OnboardingForm() {
             <p className="small" style={{ margin: "4px 0 0" }}>{createdOrg.description || "No short description entered."}</p>
           </div>
           <div className="pilot-card">
-            <span className="label">Brand Voice &amp; Offer</span>
+            <span className="label">Brand Voice and Offer</span>
             <strong>{selectedVoice.label}</strong>
             <p className="small" style={{ margin: "2px 0 0" }}>{createdOrg.offer || "No offer entered."}</p>
           </div>
         </div>
 
         <div>
-          <div className="label">Target Keywords &amp; Queries ({submittedKeywords.length})</div>
+          <div className="label">Target Keywords and Queries ({submittedKeywords.length})</div>
           <div className="keyword-chips">
             {submittedKeywords.length ? (
               submittedKeywords.map((kw) => <span className="keyword-chip" key={kw}>{kw}</span>)

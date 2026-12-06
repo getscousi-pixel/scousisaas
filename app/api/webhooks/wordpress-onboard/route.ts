@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordWebhookEvent } from "@/lib/admin-kpis";
 import { isWebhookAuthorized } from "@/lib/auth";
 import { BRAND_VOICE_PRESETS } from "@/lib/brand-voices";
 import { createOrganizationFromOnboarding } from "@/lib/repository";
@@ -136,6 +137,15 @@ export async function POST(request: Request) {
       ? `${siteUrl}/api/auth/callback?token_hash=${encodeURIComponent(hashedToken)}&next=${encodeURIComponent("/dashboard")}`
       : `${siteUrl}/login`;
 
+    await recordWebhookEvent({
+      source: "wordpress_onboard",
+      ok: true,
+      email,
+      organizationSlug: organization.slug,
+      plan,
+      status,
+    });
+
     return NextResponse.json(
       {
         ok: true,
@@ -148,8 +158,14 @@ export async function POST(request: Request) {
       { status: 201 },
     );
   } catch (error) {
+    const message = error instanceof Error ? error.message : "WordPress onboarding webhook failed";
+    await recordWebhookEvent({
+      source: "wordpress_onboard",
+      ok: false,
+      error: message,
+    });
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "WordPress onboarding webhook failed" },
+      { error: message },
       { status: 500 },
     );
   }

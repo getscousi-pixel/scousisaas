@@ -19,7 +19,7 @@ export default async function BrandConfigPage() {
   return (
     <AppShell>
       <div className="page-head">
-        <h1>Products &amp; Brand Voice</h1>
+        <h1>Products and Brand Voice</h1>
       </div>
 
       <BrandConfigEditor

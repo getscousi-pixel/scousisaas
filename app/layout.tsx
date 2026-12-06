@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
-  title: "Scousi | Social Listening & AI Outreach",
+  title: "Scousi | Social Listening and AI Outreach",
   description: "Real-time social listening, AI lead qualification, and tailored outreach drafting by Scousi.",
   icons: {
     icon: "/assets/scousi-logo-v2-dark.png",
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     siteName: "Scousi",
-    title: "Scousi | Social Listening & AI Outreach",
+    title: "Scousi | Social Listening and AI Outreach",
     description: "Real-time social listening, AI lead qualification, and tailored outreach drafting by Scousi.",
     images: [{ url: "/assets/scousi-logo-v2-dark.png", alt: "Scousi logo" }],
   },

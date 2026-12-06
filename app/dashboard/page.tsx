@@ -20,10 +20,11 @@ const CHANNEL_LABELS = [
 export default async function DashboardPage() {
   await requirePageSession();
   const activeOrg = await getActiveOrganization();
-  const [opportunities, tenantSettings] = await Promise.all([
+  const [allOpportunities, tenantSettings] = await Promise.all([
     listOpportunities({ organizationId: activeOrg.id }),
     getTenantSettings(activeOrg.id),
   ]);
+  const opportunities = allOpportunities.filter((x) => x.status !== "competitor");
 
   const enabledSet = new Set(tenantSettings.enabledChannels);
   const pending = opportunities.filter((x) => ["drafted", "awaiting_review"].includes(x.status)).length;
@@ -59,7 +60,7 @@ export default async function DashboardPage() {
             </span>
           ))}
         </div>
-        <Link href="/channels" className="link">Manage channels &amp; extension →</Link>
+        <Link href="/channels" className="link">Manage channels and extension →</Link>
       </section>
 
       <div className="grid-stats">

@@ -27,14 +27,17 @@ export async function POST(request: Request) {
       status = String(formData.get("status") || "").trim();
     }
 
-    if (!id || (status !== "trial" && status !== "active")) {
-      return NextResponse.json({ error: "Valid organization id and status ('trial' | 'active') are required." }, { status: 400 });
+    if (!id || (status !== "trial" && status !== "active" && status !== "inactive")) {
+      return NextResponse.json(
+        { error: "Valid organization id and status ('trial' | 'active' | 'inactive') are required." },
+        { status: 400 },
+      );
     }
 
     const organization = await updateOrganizationStatus(id, status);
     return contentType.includes("application/json")
       ? NextResponse.json({ ok: true, organization })
-      : NextResponse.redirect(new URL("/workspaces", request.url));
+      : NextResponse.redirect(new URL("/workspaces", request.url), { status: 303 });
   } catch (error) {
     if (error instanceof TenantNotFoundError) {
       return NextResponse.json({ error: error.message }, { status: 404 });

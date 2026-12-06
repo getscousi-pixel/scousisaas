@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { UserAvatar } from "@/components/user-avatar";
 import type { OpportunityView } from "@/lib/types";
-import { statusClass } from "@/lib/utils";
+import { formatCount, sentenceCase, statusClass } from "@/lib/utils";
 
 function ignoredReason(opportunity: OpportunityView) {
   if (opportunity.suppression_reason === "thread_context_only") return "Thread context only";
@@ -17,6 +17,7 @@ function ignoredReason(opportunity: OpportunityView) {
 
 export function OpportunityCard({ opportunity }: { opportunity: OpportunityView }) {
   const reason = ignoredReason(opportunity);
+  const isCompetitor = opportunity.status === "competitor";
   const platform = opportunity.platform ? opportunity.platform.charAt(0).toUpperCase() + opportunity.platform.slice(1) : "Source";
   const authorLabel = opportunity.author
     ? opportunity.platform === "reddit"
@@ -35,6 +36,10 @@ export function OpportunityCard({ opportunity }: { opportunity: OpportunityView 
     opportunity.platform === "linkedin" ? "View LinkedIn post ↗" :
     "View source ↗";
 
+  const likes = opportunity.engagement?.likes ?? null;
+  const comments = opportunity.engagement?.comments ?? null;
+  const hasEngagement = likes !== null || comments !== null;
+
   return (
     <article className="card opportunity">
       <div className="opp-top">
@@ -44,9 +49,9 @@ export function OpportunityCard({ opportunity }: { opportunity: OpportunityView 
           <span>{opportunity.community || "Public conversation"}</span>
           <span>•</span>
           <span>{opportunity.relativeTime}</span>
-          {opportunity.thread_key ? <span className="thread-pill">thread grouped</span> : null}
+          {opportunity.thread_key ? <span className="thread-pill">Thread grouped</span> : null}
         </div>
-        <span className={`badge ${statusClass(opportunity.status)}`}>{opportunity.status.replaceAll("_", " ")}</span>
+        <span className={`badge ${statusClass(opportunity.status)}`}>{sentenceCase(opportunity.status)}</span>
       </div>
 
       <div className="opp-title">{opportunity.title || "Conversation opportunity"}</div>
@@ -57,14 +62,27 @@ export function OpportunityCard({ opportunity }: { opportunity: OpportunityView 
       <div className="opp-footer">
         <div className="meta">
           <span className="author-chip"><UserAvatar author={opportunity.author} avatarUrl={opportunity.author_avatar_url} /><span>{authorLabel}</span></span>
-          <span className="score">Score {opportunity.classification?.relevance_score ?? "-"}/5</span>
-          {opportunity.classification?.intent ? <span>Intent: {opportunity.classification.intent.replaceAll("_", " ")}</span> : null}
-          {opportunity.classification?.response_mode ? <span>Mode: {opportunity.classification.response_mode.replaceAll("_", " ")}</span> : null}
-          {opportunity.products?.length ? <span>Route: {opportunity.products.map((p) => p.name).join(" + ")}</span> : null}
+          {hasEngagement ? (
+            <span>
+              {likes !== null ? `${formatCount(likes)} ${likes === 1 ? "like" : "likes"}` : ""}
+              {likes !== null && comments !== null ? " · " : ""}
+              {comments !== null ? `${formatCount(comments)} ${comments === 1 ? "comment" : "comments"}` : ""}
+            </span>
+          ) : null}
+          {!isCompetitor ? (
+            <>
+              <span className="score">Score {opportunity.classification?.relevance_score ?? "-"}/5</span>
+              {opportunity.classification?.intent ? <span>Intent: {sentenceCase(opportunity.classification.intent)}</span> : null}
+              {opportunity.classification?.response_mode ? <span>Mode: {sentenceCase(opportunity.classification.response_mode)}</span> : null}
+              {opportunity.products?.length ? <span>Route: {opportunity.products.map((p) => p.name).join(" + ")}</span> : null}
+            </>
+          ) : (
+            <span className="muted">Comments disabled for competitor posts</span>
+          )}
         </div>
         <div className="card-links">
           {opportunity.original_url ? <a className="link" href={opportunity.original_url} target="_blank" rel="noreferrer">{sourceLinkText}</a> : null}
-          <Link className="link" href={`/opportunities/${opportunity.id}`}>Review →</Link>
+          <Link className="link" href={`/opportunities/${opportunity.id}`}>{isCompetitor ? "View post →" : "Review →"}</Link>
         </div>
       </div>
     </article>

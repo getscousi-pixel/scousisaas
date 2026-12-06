@@ -36,21 +36,21 @@ export function ThreadContext({ items, currentId, platform }: { items: ThreadIte
 
   const threadTitle =
     platform === "youtube" ? "YouTube comment thread" :
-    platform === "facebook" ? "Facebook post & comments" :
-    platform === "instagram" ? "Instagram post & comments" :
-    "Original post + relevant comments";
+    platform === "facebook" ? "Facebook post and comments" :
+    platform === "instagram" ? "Instagram post and comments" :
+    "Original post and relevant comments";
 
   const rootBadge =
-    platform === "youtube" ? "top-level comment" :
-    platform === "facebook" ? "main post" :
-    platform === "instagram" ? "caption" :
-    "original post";
+    platform === "youtube" ? "Top-level comment" :
+    platform === "facebook" ? "Main post" :
+    platform === "instagram" ? "Caption" :
+    "Original post";
 
   const childBadge =
-    platform === "youtube" ? "reply" :
-    platform === "facebook" ? "comment" :
-    platform === "instagram" ? "comment" :
-    "comment";
+    platform === "youtube" ? "Reply" :
+    platform === "facebook" ? "Comment" :
+    platform === "instagram" ? "Comment" :
+    "Comment";
 
   return (
     <section className="card panel section">

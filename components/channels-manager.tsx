@@ -204,7 +204,7 @@ export function ChannelsManager({
       </div>
 
       <section className="card panel" style={{ display: "grid", gap: "10px" }}>
-        <h2>How posting &amp; account safety work</h2>
+        <h2>How posting and account safety work</h2>
         <ul className="small" style={{ margin: 0, paddingLeft: "18px", display: "grid", gap: "6px", color: "var(--body)" }}>
           <li>Listening runs automatically from your keywords and hashtags—no social passwords are stored by Scousi.</li>
           <li>When you click <strong>Auto-Post</strong>, the Chrome extension publishes using your active browser login rather than shared bot servers.</li>

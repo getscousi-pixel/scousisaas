@@ -3,6 +3,7 @@
 import { useState, useEffect, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { OpportunityView, OpportunityStatus } from "@/lib/types";
+import { sentenceCase } from "@/lib/utils";
 
 export function OpportunityReview({
   opportunity,
@@ -182,6 +183,51 @@ export function OpportunityReview({
     }
   }
 
+  async function toggleCompetitor(action: "flag" | "unflag") {
+    setBusy(true); setMessage("");
+    try {
+      const res = await fetch(`/api/opportunities/${opportunity.id}/competitor`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not update competitor status");
+      if (action === "flag") {
+        setStatus("competitor");
+        setMessage("Flagged as competitor. Future posts from this poster will move to Competitors without drafting replies.");
+      } else {
+        setStatus("awaiting_review");
+        setMessage("Removed competitor flag and moved back to review.");
+      }
+      router.refresh();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (status === "competitor") {
+    return (
+      <div className="card panel">
+        <div className="section-head">
+          <h2>Commenting disabled</h2>
+          <span className="badge dark">Competitor</span>
+        </div>
+        <p className="muted">
+          Comments are disabled for competitor posts and Scousi will not draft responses for this poster. View all flagged competitor posts under Competitors.
+        </p>
+        <div className="actions">
+          <button className="btn secondary" disabled={busy} onClick={() => toggleCompetitor("unflag")}>Remove competitor flag</button>
+          <button className="btn secondary" disabled={busy} onClick={() => router.push("/competitors")}>Back to competitors</button>
+          {opportunity.original_url ? <a className="btn secondary" href={opportunity.original_url} target="_blank" rel="noreferrer">View on {platformLabel} ↗</a> : null}
+        </div>
+        {message ? <p className="small muted">{message}</p> : null}
+      </div>
+    );
+  }
+
   if (status === "ignored" && !draft.trim()) {
     return (
       <div className="card panel">
@@ -192,7 +238,8 @@ export function OpportunityReview({
         <p className="muted">The AI did not queue this conversation, but you can override that decision. Overrides are saved in the activity history so we can use them to improve the rules later.</p>
         <div className="actions">
           <button className="btn primary" disabled={busy} onClick={promote}>Mark as reply opportunity</button>
-          <button className="btn danger" disabled={busy} onClick={dismissAndNext}>Dismiss & next</button>
+          <button className="btn secondary" disabled={busy} onClick={() => toggleCompetitor("flag")}>Flag poster as competitor</button>
+          <button className="btn danger" disabled={busy} onClick={dismissAndNext}>Dismiss and next</button>
           <button className="btn secondary" disabled={busy} onClick={goToNextSuggestion}>{nextOpportunityId ? "Next suggestion →" : "Back to queue"}</button>
           {opportunity.original_url ? <a className="btn secondary" href={opportunity.original_url} target="_blank" rel="noreferrer">View on {platformLabel} ↗</a> : null}
         </div>
@@ -214,7 +261,7 @@ export function OpportunityReview({
             {extensionConnected ? <span className="small" style={{ marginLeft: "10px", color: "var(--green)", fontWeight: 600 }}>• Extension connected</span> : null}
           </h2>
         </div>
-        <span className={`badge ${approved || posted ? "green" : "blue"}`}>{status.replaceAll("_", " ")}</span>
+        <span className={`badge ${approved || posted ? "green" : "blue"}`}>{sentenceCase(status)}</span>
       </div>
       <div className="field">
         <label className="label" htmlFor="draft">{approved || posted ? "Approved reply" : "Edit before approval"}</label>
@@ -235,8 +282,9 @@ export function OpportunityReview({
           ) : null}
           <button className="btn success" disabled={busy || !draft.trim()} onClick={() => update("approved")}>Approve</button>
           <button className="btn secondary" disabled={busy || !draft.trim()} onClick={() => update("awaiting_review")}>Save edit</button>
+          <button className="btn secondary" disabled={busy} onClick={() => toggleCompetitor("flag")}>Flag poster as competitor</button>
           <button className="btn danger" disabled={busy} onClick={() => update("rejected", false)}>Reject</button>
-          <button className="btn danger" disabled={busy} onClick={dismissAndNext}>Dismiss & next</button>
+          <button className="btn danger" disabled={busy} onClick={dismissAndNext}>Dismiss and next</button>
           <button className="btn secondary" disabled={busy} onClick={goToNextSuggestion}>{nextOpportunityId ? "Next suggestion →" : "Back to queue"}</button>
           {opportunity.original_url ? <a className="btn secondary" href={opportunity.original_url} target="_blank" rel="noreferrer">View on {platformLabel} ↗</a> : null}
         </div>

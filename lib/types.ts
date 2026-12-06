@@ -8,7 +8,8 @@ export type OpportunityStatus =
   | "approved"
   | "rejected"
   | "posted"
-  | "failed";
+  | "failed"
+  | "competitor";
 
 export type ResponseMode =
   | "answer_and_recommend"
@@ -141,6 +142,7 @@ export type OpportunityView = {
   thread_key?: string | null;
   is_thread_root?: boolean;
   suppression_reason?: string | null;
+  engagement?: { likes: number | null; comments: number | null };
   classification?: Classification | null;
   product?: Product | null;
   products?: Product[];

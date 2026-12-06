@@ -30,9 +30,9 @@ const emptyProduct: ProductDraft = {
 
 const PLATFORM_FIELDS = [
   { key: "reddit", label: "Reddit keywords" },
-  { key: "x", label: "X keywords & hashtags" },
+  { key: "x", label: "X keywords and hashtags" },
   { key: "linkedin", label: "LinkedIn keywords" },
-  { key: "facebook", label: "Facebook groups & keywords" },
+  { key: "facebook", label: "Facebook groups and keywords" },
   { key: "instagram", label: "Instagram hashtags" },
   { key: "youtube", label: "YouTube topics" },
 ] as const;
@@ -229,7 +229,7 @@ export function BrandConfigEditor({
     <div style={{ display: "grid", gap: "20px" }}>
       <form className="card panel" onSubmit={saveBrandConfig} style={{ display: "grid", gap: "18px" }}>
         <div className="section-head" style={{ marginBottom: 0 }}>
-          <h2>Brand Voice &amp; Keywords</h2>
+          <h2>Brand Voice and Keywords</h2>
           <button type="submit" className="btn primary" disabled={savingConfig}>
             {savingConfig ? "Saving..." : "Save changes"}
           </button>
@@ -348,7 +348,7 @@ export function BrandConfigEditor({
         </div>
 
         <div style={{ borderTop: "1px solid var(--border)", paddingTop: "14px", display: "grid", gap: "12px" }}>
-          <div className="label">Keywords &amp; hashtags by platform (Apify listening)</div>
+          <div className="label">Keywords and hashtags by platform (Apify listening)</div>
           <div className="form-grid-2">
             {PLATFORM_FIELDS.map((pf) => (
               <div className="field" style={{ marginBottom: 0 }} key={pf.key}>
@@ -371,7 +371,7 @@ export function BrandConfigEditor({
 
       <section className="card panel" style={{ display: "grid", gap: "16px" }}>
         <div className="section-head" style={{ marginBottom: 0 }}>
-          <h2>Products &amp; Services ({products.length})</h2>
+          <h2>Products and Services ({products.length})</h2>
           <button
             type="button"
             className="btn primary"

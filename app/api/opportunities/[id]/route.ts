@@ -4,7 +4,7 @@ import { getActiveOrganization, getOpportunity, TenantNotFoundError, updateOppor
 import type { OpportunityStatus } from "@/lib/types";
 import { getRequestWorkspaceSlug } from "@/lib/workspace";
 
-const allowed = new Set<OpportunityStatus>(["new","classified","qualified","ignored","drafted","awaiting_review","approved","rejected","posted","failed"]);
+const allowed = new Set<OpportunityStatus>(["new","classified","qualified","ignored","drafted","awaiting_review","approved","rejected","posted","failed","competitor"]);
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {

@@ -207,3 +207,83 @@ export async function runPlatformApifyScrape(
 
   return { runIds, datasetIds, items: collected };
 }
+
+export type ApifyActorRunSummary = {
+  id: string;
+  actId: string;
+  actorName: string;
+  status: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  defaultDatasetId: string | null;
+};
+
+export type ApifyUsageOverview = {
+  username: string;
+  planTier: string;
+  monthlyLimitUsd: number;
+  monthlyUsedUsd: number;
+  remainingUsd: number;
+  cycleEndAt: string | null;
+  recentRuns: ApifyActorRunSummary[];
+  error?: string;
+};
+
+const ACTOR_NAME_BY_ID = new Map<string, string>(
+  Object.entries(APIFY_PLATFORM_ACTORS).map(([platform, info]) => [info.actorId, `${platform} (${info.name})`]),
+);
+
+/** Fetch live Apify account credit limits, monthly spend, and recent actor runs. */
+export async function getApifyUsageOverview(): Promise<ApifyUsageOverview | null> {
+  const token = process.env.APIFY_API_TOKEN;
+  if (!token) return null;
+
+  try {
+    const [meRes, limitsRes, runsRes] = await Promise.all([
+      fetch(`https://api.apify.com/v2/users/me?token=${token}`, { cache: "no-store" }),
+      fetch(`https://api.apify.com/v2/users/me/limits?token=${token}`, { cache: "no-store" }),
+      fetch(`https://api.apify.com/v2/actor-runs?token=${token}&limit=10&desc=true`, { cache: "no-store" }),
+    ]);
+
+    const meData = meRes.ok ? (await meRes.json())?.data : null;
+    const limitsData = limitsRes.ok ? (await limitsRes.json())?.data : null;
+    const runsData = runsRes.ok ? (await runsRes.json())?.data?.items : [];
+
+    const monthlyLimitUsd = Number(limitsData?.limits?.maxMonthlyUsageUsd ?? meData?.plan?.maxMonthlyUsageUsd ?? 5);
+    const monthlyUsedUsd = Number(limitsData?.current?.monthlyUsageUsd ?? 0);
+    const remainingUsd = Math.max(0, Number((monthlyLimitUsd - monthlyUsedUsd).toFixed(2)));
+
+    const recentRuns: ApifyActorRunSummary[] = Array.isArray(runsData)
+      ? runsData.map((r: any) => ({
+          id: String(r.id ?? ""),
+          actId: String(r.actId ?? ""),
+          actorName: ACTOR_NAME_BY_ID.get(String(r.actId ?? "")) ?? String(r.actId ?? "Actor"),
+          status: String(r.status ?? "UNKNOWN"),
+          startedAt: typeof r.startedAt === "string" ? r.startedAt : null,
+          finishedAt: typeof r.finishedAt === "string" ? r.finishedAt : null,
+          defaultDatasetId: typeof r.defaultDatasetId === "string" ? r.defaultDatasetId : null,
+        }))
+      : [];
+
+    return {
+      username: String(meData?.username ?? "apify"),
+      planTier: String(meData?.plan?.id ?? "FREE"),
+      monthlyLimitUsd,
+      monthlyUsedUsd,
+      remainingUsd,
+      cycleEndAt: typeof limitsData?.monthlyUsageCycle?.endAt === "string" ? limitsData.monthlyUsageCycle.endAt : null,
+      recentRuns,
+    };
+  } catch (err) {
+    return {
+      username: "apify",
+      planTier: "UNKNOWN",
+      monthlyLimitUsd: 0,
+      monthlyUsedUsd: 0,
+      remainingUsd: 0,
+      cycleEndAt: null,
+      recentRuns: [],
+      error: err instanceof Error ? err.message : "Could not reach Apify API",
+    };
+  }
+}

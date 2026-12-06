@@ -26,7 +26,8 @@ function matchesFilter(opportunity: Awaited<ReturnType<typeof listOpportunities>
 export default async function OpportunitiesPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   await requirePageSession();
   const { status = "all" } = await searchParams;
-  const opportunities = await listOpportunities();
+  const allOpportunities = await listOpportunities();
+  const opportunities = allOpportunities.filter((o) => o.status !== "competitor");
   const filtered = opportunities.filter((o) => matchesFilter(o, status));
 
   return (

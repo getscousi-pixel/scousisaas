@@ -6,7 +6,7 @@ import { ThreadContext } from "@/components/thread-context";
 import { UserAvatar } from "@/components/user-avatar";
 import { requirePageSession } from "@/lib/auth";
 import { getActiveOrganization, getNextOpportunityId, getOpportunity } from "@/lib/repository";
-import { relativeTime } from "@/lib/utils";
+import { formatCount, relativeTime, sentenceCase } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -47,12 +47,34 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
     o.platform === "linkedin" ? "View LinkedIn post ↗" :
     "View source ↗";
 
+  const platformLabel = o.platform ? o.platform.charAt(0).toUpperCase() + o.platform.slice(1) : "Source";
+  const likes = o.engagement?.likes ?? null;
+  const comments = o.engagement?.comments ?? null;
+  const engagementSummary =
+    likes !== null || comments !== null
+      ? [
+          likes !== null ? `${formatCount(likes)} ${likes === 1 ? "like" : "likes"}` : null,
+          comments !== null ? `${formatCount(comments)} ${comments === 1 ? "comment" : "comments"}` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : null;
+
   return (
     <AppShell>
       <div className="page-head">
         <div>
-          <h1>Review opportunity</h1>
-          <div className="review-author-row"><UserAvatar author={o.author} avatarUrl={o.author_avatar_url} size="md" /><div><strong>{authorLabel}</strong><div className="small muted">{o.platform} • {o.community ?? "Public conversation"} • {o.relativeTime}</div></div></div>
+          <h1>{o.status === "competitor" ? "Competitor post" : "Review opportunity"}</h1>
+          <div className="review-author-row">
+            <UserAvatar author={o.author} avatarUrl={o.author_avatar_url} size="md" />
+            <div>
+              <strong>{authorLabel}</strong>
+              <div className="small muted">
+                {platformLabel} • {o.community ?? "Public conversation"} • {o.relativeTime}
+                {engagementSummary ? ` • ${engagementSummary}` : ""}
+              </div>
+            </div>
+          </div>
         </div>
         <div className="actions">
           {o.original_url ? <a className="btn secondary" href={o.original_url} target="_blank" rel="noreferrer">{sourceLinkLabel}</a> : null}
@@ -61,6 +83,10 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
           </Link>
         </div>
       </div>
+
+      {o.status === "competitor" ? (
+        <div className="notice ignored-banner"><strong>Flagged competitor post:</strong> Commenting and reply drafting are disabled for this poster.</div>
+      ) : null}
 
       {o.status === "ignored" ? (
         <div className="notice ignored-banner"><strong>AI did not queue a reply:</strong> {ignoredLabel(o.suppression_reason, o.classification?.reason)}. A reviewer can override this decision from the reply panel.</div>
@@ -81,9 +107,10 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
             <h2>Why this was selected</h2>
             <div className="divider" />
             <div className="field"><div className="label">Matched filter</div><div className="value">{o.matched_filter || "-"}</div></div>
+            {engagementSummary ? <div className="field"><div className="label">Original post engagement</div><div className="value">{engagementSummary}</div></div> : null}
             <div className="field"><div className="label">AI reason</div><div>{o.classification?.reason || "Not classified yet"}</div></div>
-            <div className="field"><div className="label">Intent</div><div className="value">{o.classification?.intent?.replaceAll("_", " ") || "-"}</div></div>
-            <div className="field"><div className="label">Response mode</div><div className="value">{o.classification?.response_mode?.replaceAll("_", " ") || "-"}</div></div>
+            <div className="field"><div className="label">Intent</div><div className="value">{sentenceCase(o.classification?.intent) || "-"}</div></div>
+            <div className="field"><div className="label">Response mode</div><div className="value">{sentenceCase(o.classification?.response_mode) || "-"}</div></div>
             <div className="field"><div className="label">Recommended resources</div><div className="value">{o.products?.length ? o.products.map((p) => p.name).join(" + ") : "None"}</div></div>
             <div className="field"><div className="label">Relevance / classifier confidence</div><div className="value">{o.classification ? `${o.classification.relevance_score}/5 • ${Math.round(o.classification.confidence * 100)}%` : "-"}</div></div>
             <div className="field"><div className="label">Direct-answer confidence</div><div className="value">{o.classification ? `${Math.round(o.classification.answer_confidence * 100)}%` : "-"}</div></div>

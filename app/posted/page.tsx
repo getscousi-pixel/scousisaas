@@ -23,7 +23,7 @@ export default async function PostedPage() {
     <AppShell>
       <div className="page-head">
         <div>
-          <h1>Posted &amp; Approved Log</h1>
+          <h1>Posted and Approved Log</h1>
           <div className="muted">Track replies approved for posting and replies already published to social channels.</div>
         </div>
         <div className="actions">

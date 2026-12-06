@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordWebhookEvent } from "@/lib/admin-kpis";
 import { isWebhookAuthorized } from "@/lib/auth";
 import { isLiveMode } from "@/lib/runtime";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -61,10 +62,25 @@ export async function POST(request: Request) {
       .single();
     if (updateErr) throw updateErr;
 
+    await recordWebhookEvent({
+      source: "woocommerce",
+      ok: true,
+      email: updated.billing_email || email || undefined,
+      organizationSlug: updated.slug,
+      plan: updated.plan,
+      status: updated.status,
+    });
+
     return NextResponse.json({ ok: true, organization: updated });
   } catch (error) {
+    const message = error instanceof Error ? error.message : "WooCommerce webhook failed";
+    await recordWebhookEvent({
+      source: "woocommerce",
+      ok: false,
+      error: message,
+    });
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "WooCommerce webhook failed" },
+      { error: message },
       { status: 500 },
     );
   }

@@ -80,6 +80,7 @@ async function handlePipeline(request: Request) {
         products: Product[];
         brandVoice: string | null;
         brandVoicePreset: string | null;
+        flaggedCompetitorAuthors: Set<string>;
       }
     >();
 
@@ -87,16 +88,24 @@ async function handlePipeline(request: Request) {
       const [{ data: orgs }, { data: prods }, { data: settings }] = await Promise.all([
         supabase.from("organizations").select("id,name,description,offer,keywords,competitors").in("id", orgIds),
         supabase.from("products").select("*").in("organization_id", orgIds).eq("active", true).order("priority"),
-        supabase.from("settings").select("organization_id,key,value").in("organization_id", orgIds).eq("key", "brand_voice"),
+        supabase.from("settings").select("organization_id,key,value").in("organization_id", orgIds).in("key", ["brand_voice", "flagged_competitor_authors"]),
       ]);
 
       const voiceByOrg = new Map<string, { text: string | null; presetKey: string | null }>();
+      const flaggedByOrg = new Map<string, Set<string>>();
       for (const s of settings ?? []) {
-        const val = s.value as { text?: string; presetKey?: string } | null;
-        voiceByOrg.set(s.organization_id, {
-          text: typeof val?.text === "string" ? val.text : null,
-          presetKey: typeof val?.presetKey === "string" ? val.presetKey : null,
-        });
+        if (s.key === "brand_voice") {
+          const val = s.value as { text?: string; presetKey?: string } | null;
+          voiceByOrg.set(s.organization_id, {
+            text: typeof val?.text === "string" ? val.text : null,
+            presetKey: typeof val?.presetKey === "string" ? val.presetKey : null,
+          });
+        } else if (s.key === "flagged_competitor_authors" && Array.isArray(s.value)) {
+          const set = new Set(
+            s.value.map((a: unknown) => String(a || "").trim().replace(/^[@u/]+/i, "").toLowerCase()).filter(Boolean),
+          );
+          flaggedByOrg.set(s.organization_id, set);
+        }
       }
 
       for (const org of orgs ?? []) {
@@ -111,6 +120,7 @@ async function handlePipeline(request: Request) {
           products: orgProducts,
           brandVoice: voice?.text ?? null,
           brandVoicePreset: voice?.presetKey ?? null,
+          flaggedCompetitorAuthors: flaggedByOrg.get(org.id) ?? new Set<string>(),
         });
       }
     }
@@ -125,6 +135,25 @@ async function handlePipeline(request: Request) {
       try {
         processed++;
         const tenant = orgCache.get(opp.organization_id);
+        const normalizedAuthor = String(opp.author || "").trim().replace(/^[@u/]+/i, "").toLowerCase();
+        if (normalizedAuthor && tenant?.flaggedCompetitorAuthors.has(normalizedAuthor)) {
+          await supabase
+            .from("opportunities")
+            .update({
+              status: "competitor",
+              suppression_reason: "competitor_post",
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", opp.id);
+          ignoredCount++;
+          results.push({
+            id: opp.id,
+            organizationId: opp.organization_id,
+            title: opp.title,
+            status: "competitor",
+          });
+          continue;
+        }
         const products = tenant?.products ?? [];
 
         const classification = await classifyConversation({

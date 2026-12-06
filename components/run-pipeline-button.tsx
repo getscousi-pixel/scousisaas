@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export function RunPipelineButton() {
+export function RunPipelineButton({ scope }: { scope?: "all" } = {}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -19,7 +19,7 @@ export function RunPipelineButton() {
         const res = await fetch("/api/pipeline", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ limit: 4 }),
+          body: JSON.stringify(scope ? { limit: 4, scope } : { limit: 4 }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Pipeline run failed");
