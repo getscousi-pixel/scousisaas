@@ -214,7 +214,12 @@ export default async function SettingsPage() {
               {serviceRows.map(([name, status, state, note]) => (
                 <tr key={name}>
                   <td><strong>{name}</strong></td>
-                  <td><span className={`status-dot ${state === "on" ? "on" : ""}`} /><span style={{ whiteSpace: "nowrap" }}>{status}</span></td>
+                  <td>
+                    <span style={{ display: "inline-flex", alignItems: "center", whiteSpace: "nowrap" }}>
+                      <span className={`status-dot ${state === "on" ? "on" : ""}`} />
+                      {status}
+                    </span>
+                  </td>
                   <td>{note}</td>
                 </tr>
               ))}
