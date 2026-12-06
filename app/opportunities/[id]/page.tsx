@@ -6,7 +6,7 @@ import { ThreadContext } from "@/components/thread-context";
 import { UserAvatar } from "@/components/user-avatar";
 import { requirePageSession } from "@/lib/auth";
 import { getActiveOrganization, getNextOpportunityId, getOpportunity } from "@/lib/repository";
-import { formatCount, relativeTime, sentenceCase } from "@/lib/utils";
+import { formatCount, formatPlatformName, relativeTime, sentenceCase } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +47,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
     o.platform === "linkedin" ? "View LinkedIn post ↗" :
     "View source ↗";
 
-  const platformLabel = o.platform ? o.platform.charAt(0).toUpperCase() + o.platform.slice(1) : "Source";
+  const platformLabel = formatPlatformName(o.platform);
   const likes = o.engagement?.likes ?? null;
   const comments = o.engagement?.comments ?? null;
   const engagementSummary =

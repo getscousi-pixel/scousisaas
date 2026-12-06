@@ -25,6 +25,21 @@ export function sentenceCase(value: string | null | undefined) {
   return formatted.replace(/\b(ai|racgp|mbs|tga)\b/gi, (m) => m.toUpperCase());
 }
 
+const PLATFORM_NAMES: Record<string, string> = {
+  reddit: "Reddit",
+  x: "X",
+  linkedin: "LinkedIn",
+  facebook: "Facebook",
+  instagram: "Instagram",
+  youtube: "YouTube",
+};
+
+export function formatPlatformName(platform: string | null | undefined): string {
+  const key = (platform || "").trim().toLowerCase();
+  if (!key) return "Source";
+  return PLATFORM_NAMES[key] ?? key.charAt(0).toUpperCase() + key.slice(1);
+}
+
 export function formatCount(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return "0";
   if (value >= 1000000) return `${(value / 1000000).toFixed(1).replace(/\.0$/, "")}M`;

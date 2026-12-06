@@ -3,7 +3,7 @@ export function UserAvatar({ author, avatarUrl, size = "sm" }: { author?: string
   const initial = safeAuthor.slice(0, 1).toUpperCase() || "?";
 
   return (
-    <span className={`user-avatar ${size}`} aria-label={author ? `Reddit user ${safeAuthor}` : "Reddit user"}>
+    <span className={`user-avatar ${size}`} aria-label={author ? `User ${safeAuthor}` : "User avatar"}>
       {avatarUrl ? <img src={avatarUrl} alt="" referrerPolicy="no-referrer" /> : <span>{initial}</span>}
     </span>
   );

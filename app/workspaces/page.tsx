@@ -110,8 +110,7 @@ export default async function WorkspacesPage({
               <th>Customer</th>
               <th>Plan and Price</th>
               <th>Status</th>
-              <th>Billing Email</th>
-              <th>WooCommerce</th>
+              <th>Billing</th>
               <th>Joined</th>
               <th>Actions</th>
             </tr>
@@ -137,8 +136,8 @@ export default async function WorkspacesPage({
                           {isCurrent ? <span className="badge lime">Selected</span> : null}
                         </div>
                         {org.website ? (
-                          <a href={org.website} target="_blank" rel="noreferrer" className="small link">
-                            {org.website.replace(/^https?:\/\//i, "")} ↗
+                          <a href={org.website} target="_blank" rel="noreferrer" className="small link" style={{ width: "fit-content" }}>
+                            {org.website.replace(/^https?:\/\//i, "").replace(/\/+$/, "")} ↗
                           </a>
                         ) : (
                           <span className="small muted">{org.slug}</span>
@@ -161,18 +160,16 @@ export default async function WorkspacesPage({
                       <span className={`badge ${statusBadge}`}>{titleCase(org.status)}</span>
                     </td>
                     <td>
-                      <span className="small">{org.billing_email || "Complimentary / Pilot"}</span>
-                    </td>
-                    <td>
                       <div className="small" style={{ display: "grid", gap: "2px" }}>
-                        <span>{org.woocommerce_order_id ? `Order #${org.woocommerce_order_id}` : "Direct setup"}</span>
-                        {org.woocommerce_subscription_id ? (
-                          <span className="muted">Sub #{org.woocommerce_subscription_id}</span>
-                        ) : null}
+                        <span>{org.billing_email || "Complimentary / Pilot"}</span>
+                        <span className="muted">
+                          {org.woocommerce_order_id ? `Order #${org.woocommerce_order_id}` : "Direct setup"}
+                          {org.woocommerce_subscription_id ? ` · Sub #${org.woocommerce_subscription_id}` : ""}
+                        </span>
                       </div>
                     </td>
                     <td>
-                      <span className="small muted">{formatShortDate(org.created_at)}</span>
+                      <span className="small muted" style={{ whiteSpace: "nowrap" }}>{formatShortDate(org.created_at)}</span>
                     </td>
                     <td>
                       <div className="actions">
@@ -204,7 +201,7 @@ export default async function WorkspacesPage({
               })
             ) : (
               <tr>
-                <td colSpan={7} className="muted">
+                <td colSpan={6} className="muted">
                   No customer accounts match this filter.
                 </td>
               </tr>

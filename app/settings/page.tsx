@@ -214,7 +214,7 @@ export default async function SettingsPage() {
               {serviceRows.map(([name, status, state, note]) => (
                 <tr key={name}>
                   <td><strong>{name}</strong></td>
-                  <td><span className={`status-dot ${state === "on" ? "on" : ""}`} />{status}</td>
+                  <td><span className={`status-dot ${state === "on" ? "on" : ""}`} /><span style={{ whiteSpace: "nowrap" }}>{status}</span></td>
                   <td>{note}</td>
                 </tr>
               ))}
@@ -227,7 +227,7 @@ export default async function SettingsPage() {
         <section className="card panel">
           <div className="section-head">
             <h2>Recent Apify actor runs</h2>
-            <span className="small muted">{diag.apifyUsage?.recentRuns.length ?? 0} latest</span>
+            <span className="small muted">Latest {Math.min(6, diag.apifyUsage?.recentRuns.length ?? 0)}</span>
           </div>
           {diag.apifyUsage?.recentRuns.length ? (
             <div className="table-wrap">

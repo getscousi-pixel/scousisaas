@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { UserAvatar } from "@/components/user-avatar";
 import type { OpportunityView } from "@/lib/types";
-import { formatCount, sentenceCase, statusClass } from "@/lib/utils";
+import { formatCount, formatPlatformName, sentenceCase, statusClass } from "@/lib/utils";
 
 function ignoredReason(opportunity: OpportunityView) {
   if (opportunity.suppression_reason === "thread_context_only") return "Thread context only";
@@ -18,7 +18,7 @@ function ignoredReason(opportunity: OpportunityView) {
 export function OpportunityCard({ opportunity }: { opportunity: OpportunityView }) {
   const reason = ignoredReason(opportunity);
   const isCompetitor = opportunity.status === "competitor";
-  const platform = opportunity.platform ? opportunity.platform.charAt(0).toUpperCase() + opportunity.platform.slice(1) : "Source";
+  const platform = formatPlatformName(opportunity.platform);
   const authorLabel = opportunity.author
     ? opportunity.platform === "reddit"
       ? `u/${opportunity.author.replace(/^u\//, "")}`

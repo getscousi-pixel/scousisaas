@@ -31,7 +31,13 @@ export function MobileSidebarShell({ children }: { children: ReactNode }) {
         </button>
       </div>
 
-      <div className={`sidebar-collapsible ${open ? "is-open" : ""}`}>
+      <div
+        className={`sidebar-collapsible ${open ? "is-open" : ""}`}
+        onClickCapture={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (target?.closest("a")) setOpen(false);
+        }}
+      >
         {children}
       </div>
     </aside>
