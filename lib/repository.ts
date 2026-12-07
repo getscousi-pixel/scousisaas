@@ -188,7 +188,7 @@ async function resolveOrganizationId(organizationId?: string): Promise<string> {
   return org.id;
 }
 
-const DEFAULT_CHANNELS = ["reddit", "x", "linkedin", "facebook", "instagram", "youtube"];
+const DEFAULT_CHANNELS = ["reddit", "linkedin", "facebook", "instagram", "youtube"];
 
 export async function getTenantSettings(organizationId?: string): Promise<TenantSettings> {
   if (!isLiveMode()) {
@@ -227,7 +227,7 @@ export async function getTenantSettings(organizationId?: string): Promise<Tenant
       (orgRow?.platform_keywords as PlatformKeywordsMap) ||
       (platformKwSetting && typeof platformKwSetting === "object" ? (platformKwSetting as PlatformKeywordsMap) : {}),
     competitors: Array.isArray(competitors) ? competitors : [],
-    enabledChannels: Array.isArray(enabledChannels) ? enabledChannels.map(String) : DEFAULT_CHANNELS,
+    enabledChannels: (Array.isArray(enabledChannels) ? enabledChannels.map(String) : DEFAULT_CHANNELS).filter((ch) => ch !== "x"),
   };
 }
 

@@ -27,7 +27,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
   await requirePageSession();
   const { status = "all" } = await searchParams;
   const allOpportunities = await listOpportunities();
-  const opportunities = allOpportunities.filter((o) => o.status !== "competitor");
+  const opportunities = allOpportunities.filter((o) => o.status !== "competitor" && o.platform !== "x");
   const filtered = opportunities.filter((o) => matchesFilter(o, status));
 
   return (

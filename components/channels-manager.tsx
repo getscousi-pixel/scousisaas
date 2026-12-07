@@ -21,13 +21,6 @@ const CHANNELS: ChannelSpec[] = [
     note: "Monitors LinkedIn keywords and posts 1-click comments from your signed-in Chrome session.",
   },
   {
-    id: "x",
-    name: "X",
-    loginUrl: "https://x.com/i/flow/login",
-    mode: "extension",
-    note: "Monitors X posts and sends 1-click replies using your active browser session.",
-  },
-  {
     id: "reddit",
     name: "Reddit",
     loginUrl: "https://www.reddit.com/login/",

@@ -60,9 +60,9 @@ export const demoOpportunities: OpportunityView[] = [
     draft: { body: "Monday morning phone surge is a huge bottleneck for front desks. At MediQo, we developed our AI Clinic Receptionist to handle patient call overflow, answer common triage queries, and book appointments directly so your reception staff can focus on patients in the clinic. Feel free to reach out for a free clinic phone audit.", version: 1, status: "generated" },
   },
   {
-    id: "demo-3", platform: "x", community: "AusDocs", author: "Dr. Mark Lin", title: "Heidi vs Lyrebird scribe for general practice?",
+    id: "demo-3", platform: "reddit", community: "r/ausdocs", author: "Dr. Mark Lin", title: "Heidi vs Lyrebird scribe for general practice?",
     content: "Looking into AI scribes for our 4-doctor clinic. Heidi scribe vs Lyrebird scribe? How is the accuracy with Australian accents and MBS billing terminology?",
-    original_url: "https://x.com/", published_at: new Date(now - 55 * 60000).toISOString(), detected_at: new Date(now - 45 * 60000).toISOString(), relativeTime: "45m ago", status: "awaiting_review", matched_filter: "heidi scribe lyrebird scribe",
+    original_url: "https://www.reddit.com/", published_at: new Date(now - 55 * 60000).toISOString(), detected_at: new Date(now - 45 * 60000).toISOString(), relativeTime: "45m ago", status: "awaiting_review", matched_filter: "heidi scribe lyrebird scribe",
     engagement: { likes: 31, comments: 12 },
     classification: { relevance_score: 5, intent: "comparison", dialect: "unknown", commercial_intent: 4, recommended_product_key: "ai_scribe", recommended_product_keys: ["ai_scribe"], response_mode: "recommend_only", answer_confidence: 0.92, should_reply: true, confidence: 0.93, reason: "Clinician comparing AI scribe alternatives in Australian General Practice." },
     product: demoProducts[0], products: [demoProducts[0]],

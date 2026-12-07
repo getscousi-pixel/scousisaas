@@ -6,7 +6,7 @@ import type { PlatformKeywordsMap } from "@/lib/types";
 import { getRequestWorkspaceSlug } from "@/lib/workspace";
 
 const validPresets = new Set<string>(BRAND_VOICE_PRESETS.map((p) => p.key));
-const PLATFORMS = ["reddit", "x", "linkedin", "facebook", "instagram", "youtube"] as const;
+const PLATFORMS = ["reddit", "linkedin", "facebook", "instagram", "youtube"] as const;
 
 function parseList(value: unknown): string[] | undefined {
   if (Array.isArray(value)) return value.map((item) => String(item).trim()).filter(Boolean);
@@ -61,7 +61,7 @@ export async function PATCH(request: Request) {
       competitors: parseList(body.competitors),
       brandVoicePreset,
       brandVoiceText: typeof body.brandVoiceText === "string" ? body.brandVoiceText : undefined,
-      enabledChannels: parseList(body.enabledChannels),
+      enabledChannels: parseList(body.enabledChannels)?.filter((ch) => ch.toLowerCase() !== "x"),
     });
 
     return NextResponse.json({ ok: true, organization: updated });

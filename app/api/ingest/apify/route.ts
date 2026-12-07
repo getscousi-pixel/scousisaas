@@ -493,6 +493,12 @@ export async function POST(request: Request) {
 
     if (body?.action === "sync") {
       const rawPlatform = typeof body?.platform === "string" ? body.platform.toLowerCase() : "";
+      if (rawPlatform === "x") {
+        return NextResponse.json(
+          { error: "X scraping is currently disabled." },
+          { status: 400 },
+        );
+      }
       if (!(rawPlatform in APIFY_PLATFORM_ACTORS)) {
         return NextResponse.json(
           { error: `Invalid or missing platform for sync. Expected one of: ${Object.keys(APIFY_PLATFORM_ACTORS).join(", ")}` },

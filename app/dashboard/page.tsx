@@ -10,7 +10,6 @@ export const dynamic = "force-dynamic";
 
 const CHANNEL_LABELS = [
   { key: "reddit", label: "Reddit" },
-  { key: "x", label: "X" },
   { key: "linkedin", label: "LinkedIn" },
   { key: "facebook", label: "Facebook" },
   { key: "instagram", label: "Instagram" },
@@ -24,7 +23,7 @@ export default async function DashboardPage() {
     listOpportunities({ organizationId: activeOrg.id }),
     getTenantSettings(activeOrg.id),
   ]);
-  const opportunities = allOpportunities.filter((x) => x.status !== "competitor");
+  const opportunities = allOpportunities.filter((x) => x.status !== "competitor" && x.platform !== "x");
 
   const enabledSet = new Set(tenantSettings.enabledChannels);
   const pending = opportunities.filter((x) => ["drafted", "awaiting_review"].includes(x.status)).length;

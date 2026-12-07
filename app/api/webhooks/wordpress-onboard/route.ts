@@ -61,7 +61,7 @@ export async function POST(request: Request) {
       ]),
     );
     const competitors = parseList(body.competitors);
-    const enabledChannels = parseList(body.enabledChannels);
+    const enabledChannels = parseList(body.enabledChannels).filter((c) => c.toLowerCase() !== "x");
     const products = Array.isArray(body.products) ? body.products : [];
 
     if (!email || !password || password.length < 6 || !brandName || !website) {

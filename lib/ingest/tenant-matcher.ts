@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PlatformKeywordsMap } from "../types";
 
-export const SUPPORTED_PLATFORMS = ["reddit", "x", "linkedin", "facebook", "instagram", "youtube"] as const;
+export const SUPPORTED_PLATFORMS = ["reddit", "linkedin", "facebook", "instagram", "youtube"] as const;
 
 export type ActiveTenantProfile = {
   id: string;

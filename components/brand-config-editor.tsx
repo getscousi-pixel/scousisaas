@@ -30,7 +30,6 @@ const emptyProduct: ProductDraft = {
 
 const PLATFORM_FIELDS = [
   { key: "reddit", label: "Reddit keywords" },
-  { key: "x", label: "X keywords and hashtags" },
   { key: "linkedin", label: "LinkedIn keywords" },
   { key: "facebook", label: "Facebook groups and keywords" },
   { key: "instagram", label: "Instagram hashtags" },
