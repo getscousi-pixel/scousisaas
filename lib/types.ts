@@ -95,6 +95,21 @@ export type AutomationStatus = {
 export type OrganizationPlan = "starter" | "growth" | "pro";
 export type OrganizationStatus = "trial" | "active" | "inactive";
 
+export type OAuthPlatform = "youtube" | "reddit";
+
+export type ConnectedOAuthAccount = {
+  id: string;
+  organization_id: string;
+  platform: OAuthPlatform;
+  account_id: string | null;
+  account_name: string | null;
+  account_handle: string | null;
+  token_expires_at: string | null;
+  scopes: string[];
+  status: "connected" | "expired" | "revoked";
+  connected_at: string;
+};
+
 export type PlatformKeywordsMap = {
   reddit?: string[];
   x?: string[];

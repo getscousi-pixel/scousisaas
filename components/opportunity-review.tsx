@@ -1,18 +1,23 @@
 "use client";
 
 import { useState, useEffect, type ChangeEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { OpportunityView, OpportunityStatus } from "@/lib/types";
+import type { ConnectedOAuthAccount, OpportunityView, OpportunityStatus } from "@/lib/types";
 import { sentenceCase } from "@/lib/utils";
 
 export function OpportunityReview({
   opportunity,
   nextOpportunityId,
   autoPostingEnabled = true,
+  oauthAccount = null,
+  oauthConfigured = false,
 }: {
   opportunity: OpportunityView;
   nextOpportunityId: string | null;
   autoPostingEnabled?: boolean;
+  oauthAccount?: ConnectedOAuthAccount | null;
+  oauthConfigured?: boolean;
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState(opportunity.draft?.body ?? "");
@@ -31,8 +36,11 @@ export function OpportunityReview({
     platform === "linkedin" ? "LinkedIn" :
     "source";
 
-  const isAutomatedPlatform = ["reddit", "facebook", "instagram", "x", "linkedin"].includes(platform);
-  const canAutoPost = autoPostingEnabled && isAutomatedPlatform && Boolean(opportunity.original_url);
+  const isOAuthPlatform = platform === "youtube" || platform === "reddit";
+  const oauthConnected = isOAuthPlatform && oauthAccount?.status === "connected";
+  const isExtensionPlatform = ["facebook", "instagram", "linkedin"].includes(platform);
+  const canDirectOAuthPost = autoPostingEnabled && oauthConnected && Boolean(opportunity.original_url);
+  const canAutoPost = autoPostingEnabled && isExtensionPlatform && Boolean(opportunity.original_url);
 
   useEffect(() => {
     function checkExtension() {
@@ -135,6 +143,29 @@ export function OpportunityReview({
         return false;
       });
     }, 15000);
+  }
+
+  async function publishViaOAuth() {
+    if (!draft.trim()) return;
+    setBusy(true);
+    setMessage(`Publishing reply to ${platformLabel} from your connected account...`);
+    try {
+      const res = await fetch("/api/publish", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ opportunityId: opportunity.id, draftBody: draft }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `Could not publish to ${platformLabel}`);
+      setStatus("posted");
+      const asHandle = data.accountHandle ? ` as ${data.accountHandle}` : "";
+      setMessage(`Posted live to ${platformLabel}${asHandle}.`);
+      router.refresh();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : `Could not publish to ${platformLabel}`);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function promote() {
@@ -258,7 +289,19 @@ export function OpportunityReview({
         <div>
           <h2>
             {manualBlank ? "Write a manual reply" : "Suggested reply"}
-            {extensionConnected ? <span className="small" style={{ marginLeft: "10px", color: "var(--green)", fontWeight: 600 }}>• Extension connected</span> : null}
+            {isOAuthPlatform ? (
+              oauthConnected ? (
+                <span className="small" style={{ marginLeft: "10px", color: "var(--green)", fontWeight: 600 }}>
+                  • Connected{oauthAccount?.account_handle ? ` (${oauthAccount.account_handle})` : ""}
+                </span>
+              ) : oauthConfigured ? (
+                <Link href="/channels" className="small" style={{ marginLeft: "10px", fontWeight: 500 }}>
+                  Connect {platformLabel} for 1-click posting →
+                </Link>
+              ) : null
+            ) : extensionConnected ? (
+              <span className="small" style={{ marginLeft: "10px", color: "var(--green)", fontWeight: 600 }}>• Extension connected</span>
+            ) : null}
           </h2>
         </div>
         <span className={`badge ${approved || posted ? "green" : "blue"}`}>{sentenceCase(status)}</span>
@@ -270,7 +313,16 @@ export function OpportunityReview({
 
       {!approved && !posted ? (
         <div className="actions">
-          {canAutoPost ? (
+          {canDirectOAuthPost ? (
+            <button
+              className="btn primary"
+              disabled={busy || !draft.trim()}
+              onClick={publishViaOAuth}
+              title={`Post reply directly to ${platformLabel} via connected account`}
+            >
+              Post to {platformLabel}
+            </button>
+          ) : canAutoPost ? (
             <button
               className="btn primary"
               disabled={busy || !draft.trim()}
@@ -294,14 +346,29 @@ export function OpportunityReview({
         <div className="manual-post-box">
           <div className="label">{platformLabel} posting</div>
           <p className="small muted">
-            {canAutoPost
-              ? `Post automatically with one click using the Chrome Extension, or copy and paste manually.`
-              : !autoPostingEnabled && isAutomatedPlatform
-                ? `Review-first manual posting is active on your current plan. Copy the reply, open ${platformLabel}, post it, and mark as posted (or upgrade for 1-click Auto-Post).`
-                : `The final posting step is manual for ${platformLabel}. Copy the approved reply, open the conversation, post it, then mark it as posted.`}
+            {canDirectOAuthPost
+              ? `Publish directly to ${platformLabel} in one click from your connected account, or copy and paste manually.`
+              : isOAuthPlatform && autoPostingEnabled && !oauthConnected
+                ? oauthConfigured
+                  ? `Connect your ${platformLabel} account on Connected Channels for 1-click posting, or copy and paste manually below.`
+                  : `Copy the approved reply, open ${platformLabel}, post it, then mark it as posted.`
+                : canAutoPost
+                  ? `Post automatically with one click using the Chrome Extension, or copy and paste manually.`
+                  : !autoPostingEnabled && (isOAuthPlatform || isExtensionPlatform)
+                    ? `Review-first manual posting is active on your current plan. Copy the reply, open ${platformLabel}, post it, and mark as posted (or upgrade for 1-click Auto-Post).`
+                    : `The final posting step is manual for ${platformLabel}. Copy the approved reply, open the conversation, post it, then mark it as posted.`}
           </p>
           <div className="actions">
-            {canAutoPost ? (
+            {canDirectOAuthPost ? (
+              <button
+                className="btn primary"
+                disabled={busy || !draft.trim()}
+                onClick={publishViaOAuth}
+                title={`Post reply directly to ${platformLabel} via connected account`}
+              >
+                Post to {platformLabel}
+              </button>
+            ) : canAutoPost ? (
               <button
                 className="btn primary"
                 disabled={busy || !draft.trim()}
@@ -310,6 +377,8 @@ export function OpportunityReview({
               >
                 ⚡ Auto-Post to {platformLabel}
               </button>
+            ) : isOAuthPlatform && autoPostingEnabled && !oauthConnected && oauthConfigured ? (
+              <Link href="/channels" className="btn primary">Connect {platformLabel} ↗</Link>
             ) : null}
             <button className="btn secondary" disabled={busy || !draft.trim()} onClick={copyReply}>Copy reply</button>
             {opportunity.original_url ? <button className="btn secondary" disabled={busy || !draft.trim()} onClick={copyAndOpenSource}>Copy + open {platformLabel}</button> : null}

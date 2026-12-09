@@ -5,7 +5,9 @@ import { OpportunityReview } from "@/components/opportunity-review";
 import { ThreadContext } from "@/components/thread-context";
 import { UserAvatar } from "@/components/user-avatar";
 import { requirePageSession } from "@/lib/auth";
+import { listConnectedOAuthAccounts } from "@/lib/oauth/accounts";
 import { getActiveOrganization, getNextOpportunityId, getOpportunity } from "@/lib/repository";
+import { hasRedditOAuth, hasYouTubeOAuth } from "@/lib/runtime";
 import { formatCount, formatPlatformName, relativeTime, sentenceCase } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +30,18 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
     getNextOpportunityId(id),
     getActiveOrganization(),
   ]);
+  const oauthAccounts = await listConnectedOAuthAccounts(activeOrg.id);
   const autoPostingEnabled = activeOrg.auto_posting_enabled ?? activeOrg.plan !== "starter";
+  const oauthAccount =
+    o && (o.platform === "youtube" || o.platform === "reddit")
+      ? oauthAccounts.find((a) => a.platform === o.platform) ?? null
+      : null;
+  const oauthConfigured =
+    o?.platform === "youtube"
+      ? hasYouTubeOAuth()
+      : o?.platform === "reddit"
+        ? hasRedditOAuth()
+        : false;
   if (!o) notFound();
   const authorLabel = o.author
     ? o.platform === "reddit"
@@ -99,7 +112,13 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
             <p className="quote">{o.content}</p>
           </div>
 
-          <OpportunityReview opportunity={o} nextOpportunityId={nextOpportunityId} autoPostingEnabled={autoPostingEnabled} />
+          <OpportunityReview
+            opportunity={o}
+            nextOpportunityId={nextOpportunityId}
+            autoPostingEnabled={autoPostingEnabled}
+            oauthAccount={oauthAccount}
+            oauthConfigured={oauthConfigured}
+          />
         </div>
 
         <aside className="review-details">

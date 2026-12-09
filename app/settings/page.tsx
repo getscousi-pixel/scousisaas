@@ -66,6 +66,22 @@ export default async function SettingsPage() {
       "POST /api/webhooks/wordpress-onboard and /api/webhooks/woocommerce",
     ],
     [
+      "YouTube OAuth Publishing",
+      diag.integrations.youtubeOAuth ? "Configured" : "Pending keys",
+      diag.integrations.youtubeOAuth ? "on" : "",
+      diag.integrations.youtubeOAuth
+        ? "Official Google OAuth ready for 1-click YouTube replies"
+        : "Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Netlify to enable Connect YouTube",
+    ],
+    [
+      "Reddit OAuth Publishing",
+      diag.integrations.redditOAuth ? "Configured" : "Pending keys",
+      diag.integrations.redditOAuth ? "on" : "",
+      diag.integrations.redditOAuth
+        ? "Official Reddit OAuth ready for 1-click Reddit replies"
+        : "Add REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET in Netlify to enable Connect Reddit",
+    ],
+    [
       "Selected Account",
       activeOrg.name,
       "on",
